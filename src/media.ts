@@ -1,5 +1,18 @@
 import type {Item} from './types';
-export async function bitmap(blob:Blob){return createImageBitmap(blob,{imageOrientation:'from-image'})}
+export async function bitmap(blob:Blob):Promise<{width:number;height:number;close:()=>void}&CanvasImageSource>{
+ if(!(blob instanceof Blob))throw Error('Повреждённое фото. Откройте карточку вещи и замените снимок.');
+ const url=URL.createObjectURL(blob);
+ try{
+  const image=new Image();
+  image.src=url;
+  await image.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+  if(!canvas.width||!canvas.height)throw Error('Не удалось прочитать фото');
+  canvas.getContext('2d')!.drawImage(image,0,0);
+  return Object.assign(canvas,{close:()=>{}});
+ }finally{URL.revokeObjectURL(url)}
+}
 export function toBlob(c:HTMLCanvasElement,type='image/png'){return new Promise<Blob>((res,rej)=>c.toBlob(b=>b?res(b):rej(Error('Не удалось сохранить изображение')),type,.94))}
 export async function normalized(blob:Blob){const b=await bitmap(blob);const c=document.createElement('canvas');const scale=Math.min(1,2048/Math.max(b.width,b.height));c.width=Math.round(b.width*scale);c.height=Math.round(b.height*scale);c.getContext('2d')!.drawImage(b,0,0,c.width,c.height);b.close();return toBlob(c,'image/jpeg')}
 export async function suggestColors(blob:Blob){const b=await bitmap(blob);const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d')!;x.drawImage(b,0,0,64,64);b.close();const data=x.getImageData(0,0,64,64).data;const counts:Record<string,number>={};for(let i=0;i<data.length;i+=4){if(data[i+3]<180)continue;const [r,g,b]=[data[i],data[i+1],data[i+2]];const max=Math.max(r,g,b),min=Math.min(r,g,b);let name=max<65?'Чёрный':min>215?'Белый':max-min<28?'Серый':r>g*1.3&&r>b*1.3?(g>100?'Оранжевый':'Красный'):r>170&&g>150&&b<110?'Жёлтый':g>r&&g>b?'Зелёный':b>r&&b>g?'Синий':r>190&&b>120?'Розовый':r>g&&b>g?'Фиолетовый':r>145&&g>115?'Бежевый':'Коричневый';counts[name]=(counts[name]||0)+1}return Object.keys(counts).sort((a,b)=>counts[b]-counts[a]).slice(0,2)}
