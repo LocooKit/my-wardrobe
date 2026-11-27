@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm install --onnxruntime-node-install-cuda=skip
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
@@ -34,3 +34,4 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
